@@ -859,11 +859,15 @@ pub async fn handle_messages(
     user_identity: Option<
         axum::extract::Extension<crate::proxy::middleware::auth::UserTokenIdentity>,
     >,
-    Json(body): Json<Value>,
+    Json(mut body): Json<Value>,
 ) -> Response {
     // [FIX] 保存原始请求体的完整副本，用于日志记录
     // 这确保了即使结构体定义遗漏字段，日志也能完整记录所有参数
     let original_body = body.clone();
+
+    // [CrossFamily] rewrite model once, before the gate and before parsing.
+    let _ = crate::proxy::common::cross_family::apply_body_fallback(&mut body, &state, "claude")
+        .await;
 
     tracing::debug!(
         "handle_messages called. Body JSON len: {}",

@@ -41,7 +41,7 @@ pub async fn handle_generate(
     let clean_start = std::time::Instant::now();
 
     // 解析 model:method
-    let (model_name, method) = if let Some((m, action)) = model_action.rsplit_once(':') {
+    let (mut model_name, method) = if let Some((m, action)) = model_action.rsplit_once(':') {
         (m.to_string(), action.to_string())
     } else {
         (model_action, "generateContent".to_string())
@@ -137,6 +137,15 @@ pub async fn handle_generate(
     if force_stream_internally {
         // debug!("[AutoConverter] Converting non-stream request to stream");
     }
+
+    // [CrossFamily] Quota-aware cross-family fallback (default off, whitelist-gated).
+    model_name = crate::proxy::common::cross_family::apply_model_name_fallback(
+        &model_name,
+        &body,
+        &state,
+        "gemini",
+    )
+    .await;
 
     // [MODEL GATE] 入站模型闸门：缺失/不存在 → 404 model not exist；全池无配额 → 502 no quota accounts
     // 必须放在任何 `state.*` 字段被 move 之前，避免 borrow-after-partial-move。

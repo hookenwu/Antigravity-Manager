@@ -1454,6 +1454,11 @@ pub struct ProxyConfig {
     /// - true: 开启。当账号 TTFT 显著异常时标记疑似限速，累计超标关入小黑屋并解绑会话。
     #[serde(default)]
     pub qos_auto_jail: bool,
+
+    /// [CrossFamily] 额度感知跨模型降级（请求的模型族整族耗尽时 -> Claude）。
+    /// 默认关闭；`#[serde(default)]` 保证旧配置文件可直接加载。
+    #[serde(default)]
+    pub cross_family_fallback: crate::proxy::common::cross_family::CrossFamilyFallbackConfig,
 }
 
 /// Request log retention policy.
@@ -1624,6 +1629,8 @@ impl Default for ProxyConfig {
             image_thinking_mode: None,
             image_scheduler: ImageSchedulerConfig::default(),
             qos_auto_jail: false,
+            cross_family_fallback:
+                crate::proxy::common::cross_family::CrossFamilyFallbackConfig::default(),
         }
     }
 }

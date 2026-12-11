@@ -1,0 +1,73 @@
+name: Fork Build (cross-family fallback)
+
+# Fork-only CI: compiles and unit-tests the cross-family fallback patch and
+# publishes the headless `antigravity-tools` binary as an artifact. It does not
+# touch upstream release workflows and never publishes a release.
+
+on:
+  push:
+    branches:
+      - feat/cross-family-fallback
+    paths:
+      - "src-tauri/**"
+      - ".github/workflows/fork-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-linux:
+    name: Test + build headless binary
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev build-essential curl wget file libssl-dev \
+            libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf \
+            pkg-config libsoup-3.0-dev javascriptcoregtk-4.1 \
+            libjavascriptcoregtk-4.1-dev libnm-dev xdg-utils
+
+      - name: Rust setup
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust dependencies
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "src-tauri"
+
+      - name: Ensure frontend dist placeholder exists
+        run: |
+          mkdir -p dist
+          [ -f dist/index.html ] || echo '<html><body>placeholder</body></html>' > dist/index.html
+
+      - name: Unit tests (cross-family module, release profile)
+        working-directory: src-tauri
+        run: cargo test --release --lib cross_family -- --nocapture
+
+      - name: Build headless binary
+        working-directory: src-tauri
+        run: cargo build --release --bin antigravity-tools
+
+      - name: Show binary info
+        run: |
+          ls -lh src-tauri/target/release/antigravity-tools
+          file src-tauri/target/release/antigravity-tools
+
+      - name: Upload binary artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: antigravity-tools-linux-amd64
+          path: src-tauri/target/release/antigravity-tools
+          compression-level: 6
+          retention-days: 14

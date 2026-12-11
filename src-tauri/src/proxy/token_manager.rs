@@ -5747,6 +5747,70 @@ impl TokenManager {
     /// 返回所有账号上「真实配额 > 0」的模型名（原始 ID，含尺寸/档位变体，不做归一）。
     ///
     /// 供模型列表归一使用：只有真实有额度的变体才会把基底模型带入列表。
+    /// [CrossFamily] Precise per-model quota view used by the quota-aware
+    /// cross-family fallback.
+    ///
+    /// Stricter than `accounts_with_positive_quota`: a model only counts as
+    /// having quota when a bucket for **that** model (exact id or a tier
+    /// variant of the same base) reports a positive percentage. It never falls
+    /// back to "any key of the general Gemini pool", so another model's health
+    /// cannot mask this model's exhaustion - and vice versa.
+    pub fn cross_family_quota(
+        &self,
+        model: &str,
+    ) -> crate::proxy::common::cross_family::ModelQuota {
+        use crate::proxy::common::cross_family::{quota_key_matches, ModelQuota};
+
+        let lower = model.trim().to_lowercase();
+        let base = crate::proxy::common::model_mapping::strip_tier_suffix(&lower);
+        let now = chrono::Utc::now().timestamp();
+
+        let mut supported = false;
+        let mut best: Option<i32> = None;
+
+        for entry in self.tokens.iter() {
+            let token = entry.value();
+            if token.is_model_forbidden(model) {
+                continue;
+            }
+            if token.validation_blocked
+                && (token.validation_blocked_until == 0
+                    || token.validation_blocked_until > now)
+            {
+                continue;
+            }
+
+            let mut account_supported = token.available_models.contains(&lower)
+                || (!base.is_empty() && token.available_models.contains(&base))
+                || token.available_models.iter().any(|m| {
+                    let ml = m.to_lowercase();
+                    ml == lower
+                        || (!base.is_empty()
+                            && crate::proxy::common::model_mapping::strip_tier_suffix(&ml)
+                                == base)
+                });
+
+            let mut account_quota: Option<i32> = None;
+            for (key, value) in token.model_quotas.iter() {
+                if quota_key_matches(key, &lower, &base) {
+                    account_supported = true;
+                    account_quota =
+                        Some(account_quota.map_or(*value, |cur: i32| cur.max(*value)));
+                }
+            }
+
+            supported |= account_supported;
+            if let Some(q) = account_quota {
+                best = Some(best.map_or(q, |cur: i32| cur.max(q)));
+            }
+        }
+
+        ModelQuota {
+            supported,
+            percent: best,
+        }
+    }
+
     pub fn models_with_positive_quota(&self) -> Vec<String> {
         let mut positive: HashSet<String> = HashSet::new();
         for entry in self.tokens.iter() {
