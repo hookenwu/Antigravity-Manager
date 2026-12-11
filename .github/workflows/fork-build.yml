@@ -51,9 +51,12 @@ jobs:
           mkdir -p dist
           [ -f dist/index.html ] || echo '<html><body>placeholder</body></html>' > dist/index.html
 
-      - name: Unit tests (cross-family module, release profile)
+      # NOTE: debug profile on purpose - upstream gates some test helpers on
+      # `cfg(debug_assertions)`, so `cargo test --release` cannot compile the
+      # lib test target.
+      - name: Unit tests (cross-family module)
         working-directory: src-tauri
-        run: cargo test --release --lib cross_family -- --nocapture
+        run: cargo test --lib cross_family -- --nocapture
 
       - name: Build headless binary
         working-directory: src-tauri

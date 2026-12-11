@@ -5744,9 +5744,6 @@ impl TokenManager {
         );
     }
 
-    /// 返回所有账号上「真实配额 > 0」的模型名（原始 ID，含尺寸/档位变体，不做归一）。
-    ///
-    /// 供模型列表归一使用：只有真实有额度的变体才会把基底模型带入列表。
     /// [CrossFamily] Precise per-model quota view used by the quota-aware
     /// cross-family fallback.
     ///
@@ -5811,6 +5808,9 @@ impl TokenManager {
         }
     }
 
+    /// 返回所有账号上「真实配额 > 0」的模型名（原始 ID，含尺寸/档位变体，不做归一）。
+    ///
+    /// 供模型列表归一使用：只有真实有额度的变体才会把基底模型带入列表。
     pub fn models_with_positive_quota(&self) -> Vec<String> {
         let mut positive: HashSet<String> = HashSet::new();
         for entry in self.tokens.iter() {
