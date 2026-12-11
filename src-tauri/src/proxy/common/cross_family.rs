@@ -407,7 +407,7 @@ fn log_switch(from: &str, to: &str, protocol: &str, reason: &str, own_pct: Optio
         "[CrossFamily] fallback {} -> {} (protocol={}, reason={}, requested_quota={:?}%)",
         from, to, protocol, reason, own_pct
     );
-    tracing::info!("{}", msg);
+    // `logger::log_info` already forwards to tracing; emit exactly one line.
     crate::modules::logger::log_info(&msg);
 }
 
