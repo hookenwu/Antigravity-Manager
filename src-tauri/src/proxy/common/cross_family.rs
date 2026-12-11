@@ -235,7 +235,11 @@ fn scan_json(node: &Value, depth: usize, caps: &mut RequestCaps) {
                 }
                 if key == "type" {
                     if let Some(s) = v.as_str() {
-                        match s.to_ascii_lowercase().as_str() {
+                        let ty = s.to_ascii_lowercase();
+                        if ty.starts_with("web_search") {
+                            caps.has_google_only_tool = true;
+                        }
+                        match ty.as_str() {
                             "input_audio" | "audio" => caps.has_audio = true,
                             "video_url" | "video" => caps.has_video = true,
                             _ => {}
@@ -312,6 +316,11 @@ pub fn decide<Q: QuotaSource + ?Sized>(
 
     let requested = requested.trim().to_lowercase();
     if requested.is_empty() || is_non_chat_model(&requested) {
+        return Decision::Keep;
+    }
+    // `-online` is the gateway's explicit "use Google search grounding" marker.
+    // Rewriting it to Claude would silently drop the search intent.
+    if requested.ends_with("-online") {
         return Decision::Keep;
     }
 
@@ -678,6 +687,27 @@ mod tests {
             }
         };
         assert_eq!(decide(&cfg(), "gemini-4-hydrogen", &caps, &q), expected);
+    }
+
+    #[test]
+    fn explicit_search_intent_is_never_rewritten() {
+        let q = StaticQuota::default()
+            .with("gemini-4-hydrogen-online", true, Some(0))
+            .with("claude-sonnet-5-5", true, Some(100));
+        let mut c = cfg();
+        c.whitelist = vec!["gemini-4-hydrogen*".into()];
+        assert_eq!(
+            decide(&c, "gemini-4-hydrogen-online", &RequestCaps::default(), &q),
+            Decision::Keep
+        );
+
+        let body = serde_json::json!({"tools":[{"type":"web_search_preview"}]});
+        assert!(RequestCaps::from_body(&body).has_google_only_tool);
+        let caps = RequestCaps::from_body(&body);
+        let q = StaticQuota::default()
+            .with("gemini-4-hydrogen", true, Some(0))
+            .with("claude-sonnet-5-5", true, Some(100));
+        assert_eq!(decide(&c, "gemini-4-hydrogen", &caps, &q), Decision::Keep);
     }
 
     #[test]
