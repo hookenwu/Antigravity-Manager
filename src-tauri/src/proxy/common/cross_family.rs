@@ -211,6 +211,16 @@ fn scan_json(node: &Value, depth: usize, caps: &mut RequestCaps) {
         Value::Object(map) => {
             for (k, v) in map {
                 let key = k.to_ascii_lowercase();
+                // Data URLs can hide a video/audio payload under any key
+                // (`image_url.url`, `file_data`, ...). Inspect the value too.
+                if let Some(raw) = v.as_str() {
+                    let lower = raw.trim().to_ascii_lowercase();
+                    if lower.starts_with("data:video/") {
+                        caps.has_video = true;
+                    } else if lower.starts_with("data:audio/") {
+                        caps.has_audio = true;
+                    }
+                }
                 if matches!(
                     key.as_str(),
                     "googlesearch"
@@ -571,6 +581,14 @@ mod tests {
         let body = serde_json::json!({"messages":[{"content":[{"type":"image_url"}]}]});
         let caps = RequestCaps::from_body(&body);
         assert!(!caps.has_video && !caps.has_audio);
+
+        // OpenAI-style image_url carrying a video data URL.
+        let body = serde_json::json!({
+            "messages": [{"content": [
+                {"type": "image_url", "image_url": {"url": "data:video/mp4;base64,AAAA"}}
+            ]}]
+        });
+        assert!(RequestCaps::from_body(&body).has_video);
     }
 
     #[test]
