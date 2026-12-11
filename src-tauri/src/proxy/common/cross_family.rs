@@ -66,7 +66,10 @@ pub struct CrossFamilyFallbackConfig {
 }
 
 fn default_target_chain() -> Vec<String> {
-    vec!["claude-sonnet-5-5".to_string(), "claude-opus-5-5".to_string()]
+    vec![
+        "claude-sonnet-5-5".to_string(),
+        "claude-opus-5-5".to_string(),
+    ]
 }
 fn default_min_quota_percent() -> i32 {
     1
@@ -255,9 +258,8 @@ fn scan_json(node: &Value, depth: usize, caps: &mut RequestCaps) {
                         | "maxtokens"
                 ) {
                     if let Some(n) = v.as_u64() {
-                        caps.max_output_tokens = Some(
-                            caps.max_output_tokens.map_or(n, |cur: u64| cur.max(n)),
-                        );
+                        caps.max_output_tokens =
+                            Some(caps.max_output_tokens.map_or(n, |cur: u64| cur.max(n)));
                     }
                 }
                 scan_json(v, depth + 1, caps);
@@ -360,8 +362,8 @@ pub fn decide<Q: QuotaSource + ?Sized>(
             _ => continue,
         }
         if cfg.require_capability_match {
-            let limit = crate::models::OfficialModelCatalog::get(&target)
-                .and_then(|m| m.max_output_tokens);
+            let limit =
+                crate::models::OfficialModelCatalog::get(&target).and_then(|m| m.max_output_tokens);
             if caps.incompatibility(limit).is_some() {
                 // Same family in the chain: if one Claude model cannot serve
                 // the payload, none can. Keep the original model and let the
@@ -369,7 +371,10 @@ pub fn decide<Q: QuotaSource + ?Sized>(
                 continue;
             }
         }
-        return Decision::Switch { target, reason: "requested_family_quota_exhausted" };
+        return Decision::Switch {
+            target,
+            reason: "requested_family_quota_exhausted",
+        };
     }
 
     Decision::Keep
@@ -485,20 +490,21 @@ mod tests {
 
     impl StaticQuota {
         fn with(mut self, model: &str, supported: bool, percent: Option<i32>) -> Self {
-            self.0.insert(
-                model.to_string(),
-                ModelQuota { supported, percent },
-            );
+            self.0
+                .insert(model.to_string(), ModelQuota { supported, percent });
             self
         }
     }
 
     impl QuotaSource for StaticQuota {
         fn quota(&self, model: &str) -> ModelQuota {
-            self.0.get(&model.to_lowercase()).copied().unwrap_or(ModelQuota {
-                supported: false,
-                percent: None,
-            })
+            self.0
+                .get(&model.to_lowercase())
+                .copied()
+                .unwrap_or(ModelQuota {
+                    supported: false,
+                    percent: None,
+                })
         }
     }
 
@@ -557,7 +563,10 @@ mod tests {
         assert!(RequestCaps::from_body(&body).has_google_only_tool);
 
         let body = serde_json::json!({"generationConfig":{"maxOutputTokens":262144}});
-        assert_eq!(RequestCaps::from_body(&body).max_output_tokens, Some(262144));
+        assert_eq!(
+            RequestCaps::from_body(&body).max_output_tokens,
+            Some(262144)
+        );
 
         let body = serde_json::json!({"messages":[{"content":[{"type":"image_url"}]}]});
         let caps = RequestCaps::from_body(&body);
@@ -665,13 +674,28 @@ mod tests {
         let q = StaticQuota::default()
             .with("gemini-4-hydrogen", true, Some(0))
             .with("claude-sonnet-5-5", true, Some(100));
-        let caps = RequestCaps { has_video: true, ..Default::default() };
-        assert_eq!(decide(&cfg(), "gemini-4-hydrogen", &caps, &q), Decision::Keep);
+        let caps = RequestCaps {
+            has_video: true,
+            ..Default::default()
+        };
+        assert_eq!(
+            decide(&cfg(), "gemini-4-hydrogen", &caps, &q),
+            Decision::Keep
+        );
 
-        let caps = RequestCaps { has_google_only_tool: true, ..Default::default() };
-        assert_eq!(decide(&cfg(), "gemini-4-hydrogen", &caps, &q), Decision::Keep);
+        let caps = RequestCaps {
+            has_google_only_tool: true,
+            ..Default::default()
+        };
+        assert_eq!(
+            decide(&cfg(), "gemini-4-hydrogen", &caps, &q),
+            Decision::Keep
+        );
 
-        let caps = RequestCaps { max_output_tokens: Some(262144), ..Default::default() };
+        let caps = RequestCaps {
+            max_output_tokens: Some(262144),
+            ..Default::default()
+        };
         // The official catalog may or may not be populated in the test
         // environment; when a target limit is known the oversized generation
         // config must block the switch, otherwise the request would be

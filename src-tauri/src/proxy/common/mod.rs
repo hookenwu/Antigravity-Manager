@@ -1,8 +1,8 @@
 // Common 模块 - 公共工具
 
 pub mod client_adapter;
-pub mod cross_family;
 pub mod client_adapters;
+pub mod cross_family;
 pub mod json_schema;
 pub mod model_gate;
 pub mod model_mapping;

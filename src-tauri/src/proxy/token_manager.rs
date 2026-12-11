@@ -5771,8 +5771,7 @@ impl TokenManager {
                 continue;
             }
             if token.validation_blocked
-                && (token.validation_blocked_until == 0
-                    || token.validation_blocked_until > now)
+                && (token.validation_blocked_until == 0 || token.validation_blocked_until > now)
             {
                 continue;
             }
@@ -5783,16 +5782,14 @@ impl TokenManager {
                     let ml = m.to_lowercase();
                     ml == lower
                         || (!base.is_empty()
-                            && crate::proxy::common::model_mapping::strip_tier_suffix(&ml)
-                                == base)
+                            && crate::proxy::common::model_mapping::strip_tier_suffix(&ml) == base)
                 });
 
             let mut account_quota: Option<i32> = None;
             for (key, value) in token.model_quotas.iter() {
                 if quota_key_matches(key, &lower, &base) {
                     account_supported = true;
-                    account_quota =
-                        Some(account_quota.map_or(*value, |cur: i32| cur.max(*value)));
+                    account_quota = Some(account_quota.map_or(*value, |cur: i32| cur.max(*value)));
                 }
             }
 

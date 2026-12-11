@@ -866,8 +866,8 @@ pub async fn handle_messages(
     let original_body = body.clone();
 
     // [CrossFamily] rewrite model once, before the gate and before parsing.
-    let _ = crate::proxy::common::cross_family::apply_body_fallback(&mut body, &state, "claude")
-        .await;
+    let _ =
+        crate::proxy::common::cross_family::apply_body_fallback(&mut body, &state, "claude").await;
 
     tracing::debug!(
         "handle_messages called. Body JSON len: {}",

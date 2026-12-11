@@ -2210,8 +2210,8 @@ pub async fn handle_chat_completions(
 
     // [CrossFamily] Quota-aware cross-family fallback (default off, whitelist-gated).
     // Must run before the gate so gate + routing + upstream all see one model id.
-    let _ = crate::proxy::common::cross_family::apply_body_fallback(&mut body, &state, "openai")
-        .await;
+    let _ =
+        crate::proxy::common::cross_family::apply_body_fallback(&mut body, &state, "openai").await;
 
     // [MODEL GATE] 入站模型闸门：缺失/不存在 → 404 model not exist；全池无配额 → 502 no quota accounts
     if let Err(rejection) = crate::proxy::handlers::common::enforce_model_gate(
@@ -3795,8 +3795,8 @@ pub async fn handle_completions(
     let is_responses_api = is_responses_api_path(uri.path());
 
     // [CrossFamily] same single-decision rewrite as the chat path (idempotent).
-    let _ = crate::proxy::common::cross_family::apply_body_fallback(&mut body, &state, "openai")
-        .await;
+    let _ =
+        crate::proxy::common::cross_family::apply_body_fallback(&mut body, &state, "openai").await;
     let is_codex_style = body.get("input").is_some() || body.get("instructions").is_some();
     let store_response = responses_store_enabled(&body);
 
