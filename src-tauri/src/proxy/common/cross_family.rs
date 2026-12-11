@@ -663,15 +663,21 @@ mod tests {
         assert_eq!(decide(&cfg(), "gemini-4-hydrogen", &caps, &q), Decision::Keep);
 
         let caps = RequestCaps { max_output_tokens: Some(262144), ..Default::default() };
-        // No catalog entry in unit tests -> no limit known -> allowed; the
-        // runtime path additionally checks the official catalog.
-        assert_eq!(
-            decide(&cfg(), "gemini-4-hydrogen", &caps, &q),
+        // The official catalog may or may not be populated in the test
+        // environment; when a target limit is known the oversized generation
+        // config must block the switch, otherwise the request would be
+        // rewritten into a guaranteed upstream 400.
+        let limit = crate::models::OfficialModelCatalog::get("claude-sonnet-5-5")
+            .and_then(|m| m.max_output_tokens);
+        let expected = if limit.is_some() {
+            Decision::Keep
+        } else {
             Decision::Switch {
                 target: "claude-sonnet-5-5".into(),
-                reason: "requested_family_quota_exhausted"
+                reason: "requested_family_quota_exhausted",
             }
-        );
+        };
+        assert_eq!(decide(&cfg(), "gemini-4-hydrogen", &caps, &q), expected);
     }
 
     #[test]
